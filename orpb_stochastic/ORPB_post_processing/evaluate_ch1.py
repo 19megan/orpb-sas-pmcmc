@@ -210,7 +210,6 @@ def _by_resolution_panel(ax, d, col, windows, err_lo=None, err_hi=None):
     ax.spines[["top", "right"]].set_visible(False)
 
 
-# RHAT_PASS = 1.05   # a run passes when every parameter's rank R-hat is below this
 # a run passes when its worst parameter rank R-hat (max of bulk and folded), to 2 decimals, is at
 # most this
 # RHAT_PASS = 1.06
@@ -366,6 +365,13 @@ def fig_cost(df, scen, out):
                 ax.plot(r["Average cost"], r[metric], marker=res_markers[r["Resolution"]], ms=8, color=c,
                         fillstyle=fill, markeredgewidth=1.5, ls="none", zorder=3)
             ax.set_xscale("log")
+            # costs span about 100 to 30,000 USD: label 1-2-3-5 steps as short text (100, 200, ...,
+            # 1k, 2k, 3k, 5k, ...) and leave minor ticks unlabeled, so the narrow panels don't overlap
+            ax.xaxis.set_major_locator(matplotlib.ticker.FixedLocator(
+                [m * 10 ** e for e in (2, 3, 4) for m in (1, 2, 3, 5)]))
+            ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(
+                lambda v, _: f"{v / 1e3:g}k" if v >= 1e3 else f"{v:g}"))
+            ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
             if i == 0:
                 ax.set_title(period, fontsize=10)
             if j == 0:

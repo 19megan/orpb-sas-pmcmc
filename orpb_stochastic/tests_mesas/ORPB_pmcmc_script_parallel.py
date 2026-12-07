@@ -136,6 +136,10 @@ def parse_args():
                    help="pmmh only: warm start. Path to a pmmh_*.npz from a cold-started pilot "
                         "of the SAME window, case and resolution; each chain starts from one of "
                         "its post-burn-in states. Omit for a cold start from the priors.")
+    p.add_argument("--save-session", action="store_true",
+                   help="Also pickle the whole model and interface (session_*.pkl, ~2.5 GB for a "
+                        "1Y run at N=6400) for interactive debugging. Nothing in the pipeline "
+                        "reads it; off by default.")
     return p.parse_args()
 
 
@@ -271,19 +275,15 @@ def save_results(args, model, model_interface):
                model.input_record, delimiter=",")
     np.savetxt(os.path.join(args.result_root, f"output_scenarios_{tag}.csv"),
                model.output_record, delimiter=",")
-    np.savetxt(os.path.join(args.result_root, f"state_record_{tag}.csv"),
-               model.state_record, delimiter=",")
     np.savetxt(os.path.join(args.result_root, f"pQ_mle_{tag}.csv"),
                model.pQ_mle['discharge (mm/hr)'], delimiter=",")
-    np.savetxt(os.path.join(args.result_root, f"sT_mle_{tag}.csv"),
-               model.sT_mle, delimiter=",")
-    np.savetxt(os.path.join(args.result_root, f"ST_mle_{tag}.csv"),
-               model.ST_mle, delimiter=",")
+    # state_record (chain 0's states; all chains are in the pmmh npz) and sT_mle / ST_mle are not
+    # written: nothing reads them
 
     if args.sampler == "pmmh":
         # Everything needed for the posterior: all chains, all steps (burn-in included, its
         # length stored alongside), and the output trajectories sampled with each state.
-        # For pmmh, pQ/sT/ST_mle above are at the pooled posterior MEDIAN, and theta_*.csv /
+        # For pmmh, pQ_mle above is at the pooled posterior MEDIAN, and theta_*.csv /
         # output_scenarios_*.csv hold chain 0 only (kept for the old plotting code).
         np.savez_compressed(
             os.path.join(args.result_root, f"pmmh_{tag}.npz"),
@@ -299,6 +299,8 @@ def save_results(args, model, model_interface):
         summary.to_csv(os.path.join(args.result_root, f"posterior_summary_{tag}.csv"))
         print(summary.to_string(), flush=True)
 
+    if not args.save_session:
+        return
     try:
         import dill
         session_path = os.path.join(args.result_root, f"session_{tag}.pkl")
